@@ -1,7 +1,9 @@
 import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import pool from "../db.js";
+import pool from "../config/db.js";
+
+import {protect} from "../middleware/auth.js"; 
 
 const router = express.Router();
 
@@ -20,8 +22,8 @@ const generateToken = (id) => {
 
 
 router.post('/register',async (req,res)=>{
-    const [username,email,password] = req.body
-    if (!username || !email || !password){
+    const {name,email,password} = req.body
+    if (!name || !email || !password){
         return res.status(400).json({message:"Please provide all required fields"})
     }
     const userExists=await pool.query('SELECT * FROM users WHERE email=$1',[email]);
@@ -31,7 +33,7 @@ router.post('/register',async (req,res)=>{
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const newUser = await pool.query('INSERT INTO users (username,email,password) VALUES ($1,$2,$3) RETURNING id,name,email',[username,email,hashedPassword]);
+    const newUser = await pool.query('INSERT INTO users (name,email,password) VALUES ($1,$2,$3) RETURNING id,name,email',[name,email,hashedPassword]);
     const token = generateToken(newUser.rows[0].id);
 
     res.cookie('token',token,cookieOptions);
@@ -62,7 +64,7 @@ router.post('/login',async(req,res)=>{
 }
 )
 
-router.get("/me",async(req,res)=>{
+router.get("/me",protect,async(req,res)=>{
   res.json(req.user)
 })
 
